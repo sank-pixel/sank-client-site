@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
+  <title>Sank Client — Download the launcher</title>
+  <style>
+    :root {
+      --bg: #080606;
+      --surface: #171212;
+      --text: #fbf5f0;
+      --muted: #d5c5bc;
+      --accent: #ff6e96;
+      --peach: #f3bda7;
+      --ink: #190e12;
+      --line: rgba(255, 255, 255, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Cairo", system-ui, -apple-system, Segoe UI, Tahoma, sans-serif;
+      overflow: hidden;
+    }
+
+    canvas#scene {
+      cursor: grab;
+      touch-action: none;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+    }
+
+    /* طبقة اليدين (تظهر فقط إذا وضعت hands/left.png و hands/right.png) */
+    .hands-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .hand-img {
+      width: min(42vw, 620px);
+      max-height: 58vh;
+      object-fit: contain;
+      opacity: 0.95;
+      filter: contrast(1.08) brightness(0.92) drop-shadow(0 0 28px rgba(0,0,0,0.85));
+      -webkit-mask-image: linear-gradient(to var(--fade), #000 70%, transparent);
+      mask-image: linear-gradient(to var(--fade), #000 70%, transparent);
+    }
+
+    .hand-left { position: absolute; left: 0; top: 30%; --fade: right; -webkit-mask-image: linear-gradient(to left,#000 75%,transparent); mask-image: linear-gradient(to left,#000 75%,transparent); }
+    .hand-right { position: absolute; right: 0; top: 36%; --fade: right; }
+    @media (max-width: 700px) { .hand-img { width: 34vw; opacity: .6; } }
+
+    .hud {
+      position: relative;
+      z-index: 3;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: clamp(20px, 4vh, 42px) 20px clamp(24px, 4.5vh, 46px);
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .title {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.2rem, 5.6vw, 4.5rem);
+      font-weight: 500;
+      line-height: 1.05;
+      text-shadow: 0 10px 34px rgba(0, 0, 0, 0.92);
+    }
+
+    .subtitle {
+      margin: 10px auto 0;
+      max-width: 560px;
+      color: var(--muted);
+      font-size: clamp(0.92rem, 1.8vw, 1.1rem);
+      line-height: 1.6;
+      text-shadow: 0 6px 20px rgba(0, 0, 0, 0.95);
+    }
+
+    .bottom-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .caption {
+      font-size: 0.95rem;
+      color: var(--text);
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.95);
+    }
+
+    .caption span {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-left: 6px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      pointer-events: auto;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 24px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.15s ease;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--ink);
+      border-color: transparent;
+      box-shadow: 0 10px 30px rgba(255, 110, 150, 0.3);
+    }
+
+    .btn-secondary {
+      background: rgba(16, 12, 13, 0.82);
+      color: var(--text);
+      backdrop-filter: blur(8px);
+    }
+
+    dialog {
+      width: min(520px, 92vw);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      color: var(--text);
+      padding: 24px;
+      pointer-events: auto;
+    }
+
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(5px);
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-head h2 { margin: 0; font-size: 1.15rem; }
+
+    .close-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .hash-box {
+      background: #0c0909;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.82rem;
+      word-break: break-all;
+      color: var(--peach);
+      margin: 10px 0 14px;
+    }
+
+    .modal-list {
+      margin: 0 0 16px;
+      padding-left: 18px;
+      color: var(--muted);
+      line-height: 1.8;
+      font-size: 0.93rem;
+    }
+    /* صفحة المعلومات: تطلع من تحت ثم قليتش */
+    dialog#detailsModal { width: min(640px, 92vw); max-height: 85vh; overflow-y: auto; line-height: 1.7; text-align: left; }
+    #detailsModal h3 { color: var(--accent); margin: 22px 0 8px; font-size: 1rem; }
+    #detailsModal[open] { animation: rise .45s cubic-bezier(.2,.9,.25,1.08) both, glitch .6s .45s steps(1, end); }
+    #detailsModal[open] h2 { animation: textGlitch .6s .45s steps(1, end); }
+    @keyframes rise { from { transform: translateY(100vh); } to { transform: none; } }
+    @keyframes glitch {
+      0%   { transform: translateX(-14px) skewX(6deg); filter: drop-shadow(10px 0 #ff2a6d) drop-shadow(-10px 0 #05d9e8); }
+      15%  { transform: translateX(12px); clip-path: inset(12% 0 55% 0); }
+      30%  { transform: translateX(-8px); clip-path: inset(60% 0 8% 0); filter: hue-rotate(70deg); }
+      45%  { transform: translateX(6px) skewX(-4deg); clip-path: inset(0); filter: drop-shadow(-6px 0 #ff2a6d) drop-shadow(6px 0 #05d9e8); }
+      60%  { transform: none; filter: none; }
+      75%  { transform: translateX(-4px); clip-path: inset(35% 0 30% 0); }
+      90%, 100% { transform: none; filter: none; clip-path: none; }
+    }
+    @keyframes textGlitch {
+      0%, 30% { text-shadow: 4px 0 #ff2a6d, -4px 0 #05d9e8; }
+      45% { text-shadow: -3px 0 #ff2a6d, 3px 0 #05d9e8; }
+      60%, 100% { text-shadow: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { #detailsModal[open], #detailsModal[open] h2 { animation: none; } }
+    /* شريط تمرير وردي قصير بدل الأبيض */
+    #detailsModal::-webkit-scrollbar { width: 10px; }
+    #detailsModal::-webkit-scrollbar-track { background: transparent; margin: 110px 0; }
+    #detailsModal::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; border: 3px solid var(--surface); }
+    #detailsModal::-webkit-scrollbar-button { display: none; }
+    @supports not selector(::-webkit-scrollbar) { #detailsModal { scrollbar-width: thin; scrollbar-color: var(--accent) transparent; } }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="hands-layer" aria-hidden="true">
+    <img class="hand-img hand-left" src="hands/left.png" alt="" onerror="this.style.display='none'" />
+    <img class="hand-img hand-right" src="hands/right.png" alt="" onerror="this.style.display='none'" />
+  </div>
+
+  <div class="hud">
+    <header>
+      <h1 class="title">Your Minecraft, your way.</h1>
+      <p class="subtitle">
+        <strong>Sank Client</strong> is a lightweight Minecraft launcher for your versions, mods and skins, with no annoying command window.
+      </p>
+    </header>
+
+    <div class="bottom-stack">
+      <div class="caption" id="caption">
+        <strong>SankClient-Setup-1.0.0.exe</strong>
+        <span>Windows x64 installer, no CMD window</span>
+      </div>
+
+      <div class="actions">
+        <a
+          class="btn btn-primary"
+          href="SankClient-Setup-1.0.0.exe"
+          download
+        >
+          Download Sank Client
+        </a>
+        <button class="btn btn-secondary" type="button" id="openDetails">
+          More information
+        </button>
+      </div>
+      <small style="opacity:.6">Unofficial project. Not affiliated with Mojang or Microsoft.</small>
+    </div>
+  </div>
+
+  <dialog id="detailsModal" aria-labelledby="infoTitle">
+    <div class="modal-head">
+      <h2 id="infoTitle">About Sank Client</h2>
+      <button class="close-btn" type="button" id="closeDetails">Close</button>
+    </div>
+    <p>Sank Client is built to replace scattered folders with a clean starting point, combining instance organization, mod management and direct Windows x64 launching in one place.</p>
+
+    <h3>Feature highlights</h3>
+    <ul class="modal-list">
+      <li><strong>No console window:</strong> built with --windowed, so the app opens directly without a background CMD window.</li>
+      <li><strong>Instances, mods and skins:</strong> keep versions, Modrinth content and skins organized from a single hub.</li>
+      <li><strong>Clean installer:</strong> ships as SankClient-Setup-1.0.0.exe with desktop and Start menu shortcuts.</li>
+      <li><strong>Clear diagnostics:</strong> check logs directly when troubleshooting instead of guessing.</li>
+    </ul>
+
+    <h3>Download and compatibility</h3>
+    <ul class="modal-list">
+      <li>Version: v1.0.0</li>
+      <li>File: SankClient-Setup-1.0.0.exe (~20.2 MB)</li>
+      <li>Platform: Windows 10 / 11 (64-bit)</li>
+    </ul>
+    <div>SHA-256 checksum:</div>
+    <div class="hash-box" id="hashText">f520f0e5cae7b4961bf465e392a1e549591d14af3c05e37411ffec82b2da8036</div>
+    <button class="btn btn-secondary" type="button" id="copyHash">Copy SHA-256</button>
+
+    <h3>Safety notes and FAQ</h3>
+    <p><strong>Why does my antivirus sometimes warn about new builds?</strong><br>Newly packaged installers can trigger temporary false positives. Always download from the official release link and verify the SHA-256 hash.</p>
+    <p><strong>Are personal accounts or session files included?</strong><br>No. The release ships without accounts.json or private configs.</p>
+  </dialog>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const captionEl = document.getElementById("caption");
+
+    const faces = [
+      { title: "Get Mods", sub: "Download mods right inside the launcher", accent: "#ff6e96" },
+      { title: "High FPS", sub: "Smoother performance while you play", accent: "#f3bda7" },
+      { title: "Fast Launch", sub: "Opens quickly, without the long wait", accent: "#ffd19c" },
+      { title: "All Versions", sub: "Play any Minecraft version", accent: "#9ec5ff" },
+      { title: "Import Yours", sub: "Bring a version from another launcher and play", accent: "#a8e6a1" },
+      { title: "Skins", sub: "Change your skin from the launcher", accent: "#c9a7ff" }
+    ];
+
+    let w = 0, h = 0, dpr = 1;
+    let rotY = 0.25, rotX = 0.12, velY = 0.004;
+    let dragging = false, lastX = 0, lastY = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    canvas.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      velY = (e.clientX - lastX) * 0.008;
+      rotY += velY;
+      rotX = Math.max(-0.6, Math.min(0.6, rotX + (e.clientY - lastY) * 0.005));
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener("pointerup", () => { dragging = false; });
+
+    // خلفية بلوكات مرسومة بالكود (حجر، تراب، خام...) تُرسم مرة وتُحفظ
+    const wall = document.createElement("canvas");
+    // صورة الخلفية: ضع ملف background.jpg بجانب index.html
+    const bg = new Image();
+    bg.onload = () => { wall.width = 0; };
+    bg.src = "background.jpg";
+
+    function buildWall() {
+      wall.width = w; wall.height = h;
+      const g = wall.getContext("2d");
+      const rand = (a, b, c) => Math.abs(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453) % 1;
+      // [لون الأساس، لون العروق أو null]
+      const kinds = [["#4a4646"], ["#5a3d28"], ["#5c2626"], ["#252030"], ["#46413f", "#d24b4b"], ["#46413f", "#59c7c9"], ["#4a4646", "#d9b44a"], ["#6b4a2a"]];
+      const size = 80, p = size / 8, reach = Math.ceil(Math.hypot(w, h) / size / 2) + 1;
+      g.translate(w / 2, h / 2);
+      g.rotate(-0.16);
+      for (let y = -reach; y < reach; y++) {
+        for (let x = -reach; x < reach; x++) {
+          const [base, ore] = kinds[Math.floor(rand(x, y, 1) * kinds.length)];
+          g.fillStyle = base;
+          g.fillRect(x * size, y * size, size + 1, size + 1);
+          for (let i = 0; i < 64; i++) {
+            const px = x * size + (i % 8) * p, py = y * size + Math.floor(i / 8) * p;
+            const n = rand(x, y, i + 2);
+            g.fillStyle = n < 0.5 ? `rgba(0,0,0,${n * 0.6})` : `rgba(255,255,255,${(n - 0.5) * 0.2})`;
+            g.fillRect(px, py, p + 0.5, p + 0.5);
+            if (ore && rand(Math.floor(i % 8 / 2) + x * 9, Math.floor(i / 16) + y * 9, 5) > 0.78 && n > 0.3) {
+              g.fillStyle = ore;
+              g.fillRect(px, py, p, p);
+            }
+          }
+          g.fillStyle = "rgba(0,0,0,0.45)";
+          g.fillRect(x * size, y * size, size, 3);
+          g.fillRect(x * size, y * size, 3, size);
+        }
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      // الصورة تغطي الشاشة كاملة بدون تمطيط
+      if (bg.complete && bg.naturalWidth) {
+        const k = Math.max(w / bg.naturalWidth, h / bg.naturalHeight);
+        const iw = bg.naturalWidth * k, ih = bg.naturalHeight * k;
+        g.drawImage(bg, (w - iw) / 2, (h - ih) / 2, iw, ih);
+      }
+      g.fillStyle = bg.naturalWidth ? "rgba(6,3,4,0.35)" : "rgba(6,3,4,0.55)";
+      g.fillRect(0, 0, w, h);
+      const vig = g.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, Math.max(w, h) * 0.62);
+      vig.addColorStop(0, "rgba(8,4,5,0)");
+      vig.addColorStop(1, "rgba(0,0,0,0.95)");
+      g.fillStyle = vig;
+      g.fillRect(0, 0, w, h);
+    }
+
+    const aim = { x: 0, y: 0 }, pan = { x: 0, y: 0 };
+    window.addEventListener("pointermove", (e) => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      aim.x = (e.clientX / w) * 2 - 1;
+      aim.y = (e.clientY / h) * 2 - 1;
+    });
+    document.documentElement.addEventListener("pointerleave", () => { aim.x = aim.y = 0; });
+
+    function drawBlocks() {
+      if (wall.width !== Math.floor(w) || wall.height !== Math.floor(h)) buildWall();
+      // الخلفية مكبرة قليلاً وتتحرك بنعومة مع الماوس
+      pan.x += (aim.x - pan.x) * 0.06;
+      pan.y += (aim.y - pan.y) * 0.06;
+      const extraX = w * 0.04, extraY = h * 0.04;
+      ctx.drawImage(wall, -extraX + pan.x * extraX, -extraY + pan.y * extraY, w + extraX * 2, h + extraY * 2);
+    }
+
+    // نقطة على سطح الكرة (lon, lat بالراديان)
+    function point(lon, lat, cx, cy, r) {
+      const a = lon + rotY;
+      const x = Math.cos(lat) * Math.sin(a);
+      const y = Math.sin(lat);
+      const z = Math.cos(lat) * Math.cos(a);
+      const y2 = y * Math.cos(rotX) - z * Math.sin(rotX);
+      const z2 = y * Math.sin(rotX) + z * Math.cos(rotX);
+      const s = 3.2 / (3.2 - z2 * 0.6);
+      return { x: cx + x * r * s, y: cy - y2 * r * s, z: z2 };
+    }
+
+    const STEP = Math.PI / 3;
+    const tiles = [];
+    [[-0.95, -0.52], [-0.42, 0.42], [0.52, 0.95]].forEach(([lo, hi], row) => {
+      for (let i = 0; i < 6; i++) {
+        tiles.push({ lon: i * STEP + (row === 1 ? 0 : STEP / 2), lo, hi, face: faces[(i + row) % faces.length], label: row === 1 });
+      }
+    });
+
+    function tilePath(t, cx, cy, r) {
+      const half = STEP * 0.45, n = 8, pts = [];
+      for (let i = 0; i <= n; i++) pts.push(point(t.lon - half + 2 * half * i / n, t.hi, cx, cy, r));
+      for (let i = 0; i <= n; i++) pts.push(point(t.lon + half, t.hi + (t.lo - t.hi) * i / n, cx, cy, r));
+      for (let i = 0; i <= n; i++) pts.push(point(t.lon + half - 2 * half * i / n, t.lo, cx, cy, r));
+      for (let i = 0; i <= n; i++) pts.push(point(t.lon - half, t.lo + (t.hi - t.lo) * i / n, cx, cy, r));
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.closePath();
+    }
+
+    let shownTitle = "";
+    function drawOrb(cx, cy, r) {
+      const glow = ctx.createRadialGradient(cx, cy, r * 0.5, cx, cy, r * 1.9);
+      glow.addColorStop(0, "rgba(255,95,140,0.38)");
+      glow.addColorStop(1, "rgba(255,95,140,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - r * 2, cy - r * 2, r * 4, r * 4);
+
+      const items = tiles.map(t => ({ t, c: point(t.lon, (t.lo + t.hi) / 2, cx, cy, r) }))
+        .sort((a, b) => a.c.z - b.c.z);
+
+      for (const { t, c } of items) {
+        const light = Math.max(0, c.z);
+        tilePath(t, cx, cy, r);
+        ctx.globalAlpha = c.z < 0 ? 0.3 : 1;
+        ctx.fillStyle = "#1b0f14";
+        ctx.fill();
+        ctx.globalAlpha = c.z < 0 ? 0.1 : 0.18 + light * 0.45;
+        ctx.fillStyle = t.face.accent;
+        ctx.fill();
+        ctx.globalAlpha = c.z < 0 ? 0.25 : 0.9;
+        ctx.strokeStyle = t.face.accent;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (t.label && c.z > 0.25) {
+          const right = point(t.lon + 0.05, 0, cx, cy, r);
+          const left = point(t.lon - 0.05, 0, cx, cy, r);
+          ctx.save();
+          tilePath(t, cx, cy, r);
+          ctx.clip();
+          ctx.translate(c.x, c.y);
+          ctx.scale(Math.min(1, (right.x - left.x) / (r * 0.1)), 1);
+          ctx.globalAlpha = Math.min(1, (c.z - 0.25) * 2);
+          ctx.fillStyle = "#fff";
+          ctx.direction = "ltr";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = `900 ${r * 0.19}px Cairo, sans-serif`;
+          const words = t.face.title.split(" ");
+          words.forEach((word, k) => ctx.fillText(word, 0, (k - (words.length - 1) / 2) * r * 0.22, r * 0.72));
+          ctx.restore();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // تأثيرات فوق الكرة: لمعة، ظل جانبي، خطوط شاشة
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.04, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.globalCompositeOperation = "source-atop";
+      const shine = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.45, 0, cx, cy, r * 1.05);
+      shine.addColorStop(0, "rgba(255,235,240,0.28)");
+      shine.addColorStop(0.35, "rgba(255,235,240,0)");
+      shine.addColorStop(0.65, "rgba(0,0,0,0.05)");
+      shine.addColorStop(1, "rgba(0,0,0,0.75)");
+      ctx.fillStyle = shine;
+      ctx.fillRect(cx - r * 1.1, cy - r * 1.1, r * 2.2, r * 2.2);
+      ctx.fillStyle = "rgba(0,0,0,0.16)";
+      for (let y = cy - r * 1.05; y < cy + r * 1.05; y += 4) ctx.fillRect(cx - r * 1.1, y, r * 2.2, 1.5);
+      ctx.restore();
+
+      const front = items[items.length - 1];
+      const best = items.filter(i => i.t.label).pop().t.face;
+      if (best.title !== shownTitle) {
+        shownTitle = best.title;
+        captionEl.innerHTML = `<strong>${best.title}</strong><span>${best.sub}</span>`;
+      }
+    }
+
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) velY = 0;
+
+    // اليدين من سكن صاحب الموقع (ذراع نحيفة 3 بكسل)
+    const skinImg = new Image();
+    skinImg.src = "data:image/png;base64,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";
+
+    // يقص وجه الذراع مع طبقته الخارجية ويلفه أفقياً (اليد نحو الكرة)
+    function strip(base, over, width) {
+      const c = document.createElement("canvas");
+      c.width = 12; c.height = width;
+      const g = c.getContext("2d");
+      g.imageSmoothingEnabled = false;
+      g.translate(12, 0);
+      g.rotate(Math.PI / 2);
+      for (const [sx, sy] of [base, over]) g.drawImage(skinImg, sx, sy, width, 12, 0, 0, width, 12);
+      return c;
+    }
+    let armParts = null;
+    skinImg.onload = () => {
+      armParts = {
+        "-1": { front: strip([44, 20], [44, 36], 3), side: strip([40, 20], [40, 36], 4) },
+        "1": { front: strip([36, 52], [52, 52], 3), side: strip([39, 52], [55, 52], 4) }
+      };
+    };
+
+    function drawArm(ctx, side, cx, cy, r, time) {
+      if (!armParts) return;
+      const { front, side: face } = armParts[side];
+      const tip = r * 1.3 + Math.sin(time / 900) * 6;
+      const t = Math.max(30, Math.min(r * 0.72, (w / 2 - tip) / 3));
+      const len = t * 4, d = t * 0.35;
+      ctx.save();
+      ctx.translate(cx + side * tip, cy + side * 10);
+      ctx.scale(side, 1);
+      ctx.rotate(0.09);
+      ctx.imageSmoothingEnabled = false;
+      ctx.shadowColor = "rgba(0,0,0,0.85)";
+      ctx.shadowBlur = 30;
+      ctx.shadowOffsetY = 20;
+      ctx.drawImage(front, 0, -t / 2, len, t);
+      ctx.shadowColor = "transparent";
+      // امتداد الكتف إلى طرف الشاشة
+      ctx.drawImage(front, 11, 0, 1, front.height, len - 1, -t / 2, w / 2, t);
+      // الوجه العلوي المائل
+      ctx.transform(1, 0, -1, 1, -t / 2, 0);
+      ctx.drawImage(face, 0, -t / 2 - d, len, d);
+      ctx.drawImage(face, 11, 0, 1, face.height, len - 1, -t / 2 - d, w / 2, d);
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.fillRect(0, -t / 2 - d, len + w / 2, d);
+      ctx.restore();
+    }
+
+    // اليدين تُرسم على طبقة منفصلة ثم تأخذ نفس تأثيرات الكرة
+    const armLayer = document.createElement("canvas");
+    function drawArms(sides, cx, cy, r, time) {
+      if (armLayer.width !== canvas.width || armLayer.height !== canvas.height) {
+        armLayer.width = canvas.width;
+        armLayer.height = canvas.height;
+      }
+      const g = armLayer.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      sides.forEach(side => drawArm(g, side, cx, cy, r, time));
+
+      g.globalCompositeOperation = "source-atop";
+      // توهج وردي من الكرة، وتعتيم نحو أطراف الشاشة
+      const glow = g.createRadialGradient(cx, cy, r, cx, cy, Math.max(r * 2, w / 2));
+      glow.addColorStop(0, "rgba(255,95,140,0.45)");
+      glow.addColorStop(0.3, "rgba(120,30,55,0.25)");
+      glow.addColorStop(1, "rgba(0,0,0,0.8)");
+      g.fillStyle = glow;
+      g.fillRect(0, 0, w, h);
+      // لمعة من الأعلى وظل من الأسفل
+      const light = g.createLinearGradient(0, cy - r * 0.6, 0, cy + r * 0.6);
+      light.addColorStop(0, "rgba(255,235,240,0.18)");
+      light.addColorStop(0.45, "rgba(0,0,0,0)");
+      light.addColorStop(1, "rgba(0,0,0,0.55)");
+      g.fillStyle = light;
+      g.fillRect(0, 0, w, h);
+      // خطوط الشاشة
+      g.fillStyle = "rgba(0,0,0,0.16)";
+      for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1.5);
+      g.globalCompositeOperation = "source-over";
+
+      ctx.drawImage(armLayer, 0, 0, w, h);
+    }
+
+    function loop() {
+      if (!dragging && !still) {
+        rotY += velY;
+        velY += (0.004 - velY) * 0.03;
+      }
+      drawBlocks();
+      const r = Math.max(90, Math.min(190, Math.min(w * 0.3, h * 0.25)));
+      const now = still ? 0 : performance.now();
+      const cx = w / 2, cy = h * 0.52, bob = Math.sin(now / 700) * 6;
+      ctx.save();
+      ctx.translate(cx, cy + r * 1.3);
+      ctx.scale(1, 0.18);
+      const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      shade.addColorStop(0, "rgba(0,0,0,0.85)");
+      shade.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.restore();
+      const sides = [...document.querySelectorAll(".hand-img")]
+        .map((img, i) => (img.complete && img.naturalWidth) ? 0 : (i ? 1 : -1))
+        .filter(Boolean);
+      drawArms(sides, cx, cy, r, now);
+      drawOrb(cx, cy + bob, r);
+      requestAnimationFrame(loop);
+    }
+    loop();
+
+    const modal = document.getElementById("detailsModal");
+    document.getElementById("openDetails").addEventListener("click", () => modal.showModal());
+    document.getElementById("closeDetails").addEventListener("click", () => modal.close());
+    document.getElementById("copyHash").addEventListener("click", async (e) => {
+      const hash = document.getElementById("hashText").textContent.trim();
+      try {
+        await navigator.clipboard.writeText(hash);
+        e.target.textContent = "Copied";
+        setTimeout(() => (e.target.textContent = "Copy SHA-256"), 1500);
+      } catch {
+        e.target.textContent = "Copy it manually";
+      }
+    });
+  </script>
+</body>
+</html>
