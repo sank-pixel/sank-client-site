@@ -86,22 +86,6 @@
       text-align: center;
     }
 
-    .brand-row {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-    }
-
-    .brand-icon {
-      width: clamp(42px, 5vw, 58px);
-      height: clamp(42px, 5vw, 58px);
-      border-radius: 12px;
-      object-fit: cover;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
-      border: 1px solid var(--line);
-    }
-
     .title {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
@@ -265,10 +249,7 @@
 
   <div class="hud">
     <header>
-      <div class="brand-row">
-        <img class="brand-icon" src="./icon.png" alt="Sank Client icon" onerror="this.style.display='none'" />
-        <h1 class="title">Your Minecraft, your way.</h1>
-      </div>
+      <h1 class="title">Your Minecraft, your way.</h1>
       <p class="subtitle">
         <strong>Sank Client</strong> is a lightweight Minecraft launcher for your versions, mods and skins, with no annoying command window.
       </p>
